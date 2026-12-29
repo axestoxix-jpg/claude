@@ -136,14 +136,20 @@ export class GameRoom {
     }
   }
 
-  webSocketClose(ws) {
+  async webSocketClose(ws) {
     const player = ws.deserializeAttachment()?.player;
-    if (!player) return;
-    this.lastMove.delete(player.id);
-    this.broadcast({ type: "playerLeft", id: player.id });
+    if (player) {
+      this.lastMove.delete(player.id);
+      this.broadcast({ type: "playerLeft", id: player.id });
+    }
+    // Match the standalone server: a completely empty room starts fresh.
+    if (this.ctx.getWebSockets().length === 0) {
+      this.taken.clear();
+      await this.ctx.storage.delete("takenItems");
+    }
   }
 
-  webSocketError(ws) {
-    this.webSocketClose(ws);
+  async webSocketError(ws) {
+    await this.webSocketClose(ws);
   }
 }
