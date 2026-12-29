@@ -2,6 +2,10 @@
 
 A 3D co-op climbing and physics adventure prototype for up to 20 players. It runs as a normal browser game for early testing and includes the Discord Embedded App SDK hook for Activity integration.
 
+> **[▶ RUN UPWARD — START A 5-HOUR TEST SESSION](https://github.com/axestoxix-jpg/claude/actions/workflows/preview.yml)**
+>
+> Open that page, select **Run workflow** (top-right), choose the `main` branch, then press the green **Run workflow** button. If GitHub shows an **Enable Actions** prompt, enable Actions first.
+
 ## Current prototype features
 
 - Three.js environment with procedural sky lighting, fog, PBR-style procedural terrain maps, terrain cracks, rocks, vegetation, and adjustable rendering quality.
@@ -31,12 +35,14 @@ Then open http://localhost:3000.
 
 ## Run a 5-hour GitHub test
 
-1. Open the repository's Actions tab.
-2. Select Run UPWARD test server.
-3. Press Run workflow on the main branch.
-4. Open the run and wait for the Publish temporary test URL step.
-5. Open the trycloudflare.com URL from the step summary on your PC or phone.
+1. Click the **Run UPWARD** link at the top of this README.
+2. Click **Run workflow** at the top-right of the workflow page.
+3. Select the `main` branch and press the green **Run workflow** button.
+4. Open the new run and wait for the **Publish temporary test URL** step.
+5. Open the `trycloudflare.com` URL from the run summary on your PC or phone.
 6. The run stops automatically after five hours. Start a new run for another session.
+
+If the Run workflow control is missing, confirm GitHub Actions is enabled for the repository and that you are signed in with permission to run workflows. The workflow includes `workflow_dispatch`, which enables manual runs.
 
 This is a temporary test server, not permanent hosting. The public tunnel URL changes when a new run starts. Anyone with the URL can reach the prototype, so do not put private data in test rooms.
 
@@ -66,7 +72,7 @@ The OAuth client secret must only be stored as a repository secret. Never commit
 
 The app defaults to Auto quality. It clamps device pixel ratio, shares procedural materials, limits dynamic shadow work, and avoids always-on screen-space post-processing in the mobile baseline. High quality increases shadow resolution and surface detail. Performance mode reduces render scale and shadow cost.
 
-A stable 60 FPS target depends on the actual phone/PC GPU, browser, battery saver, thermal state, scene complexity, and Discord client. Use the in-game FPS display and test on the actual devices; the project does not claim every device will hold 60 FPS.
+The production build splits Three.js, Rapier, and the Discord SDK into separate vendor chunks to avoid one oversized JavaScript bundle. A stable 60 FPS target depends on the actual phone/PC GPU, browser, battery saver, thermal state, scene complexity, and Discord client. Use the in-game FPS display and test on the actual devices; the project does not claim every device will hold 60 FPS.
 
 ## Multiplayer scope
 
