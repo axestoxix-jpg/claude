@@ -49,12 +49,26 @@ export class GameRoom {
     this.ctx = ctx;
     this.taken = new Set();
     this.lastMove = new Map();
+    // Durable Object instances can be evicted and recreated. Persist shared
+    // pickups so a wake-up does not make already-collected items reappear.
+    this.ready = ctx.blockConcurrencyWhile(async () => {
+      this.taken = new Set((await ctx.storage.get("takenItems")) || []);
+    });
   }
 
   async fetch(request) {
+    await this.ready;
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });
     const sockets = this.ctx.getWebSockets();
-    if (sockets.length >= 20) return new Response("This expedition already has 20 explorers.", { status: 503 });
+    if (sockets.length >= 20) {
+      const pair = new WebSocketPair();
+      const client = pair[0];
+      const server = pair[1];
+      this.ctx.acceptWebSocket(server);
+      server.send(JSON.stringify({ type: "full", message: "This expedition already has 20 explorers." }));
+      server.close(1008, "Room full");
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
@@ -79,7 +93,7 @@ export class GameRoom {
     }
   }
 
-  webSocketMessage(ws, message) {
+  async webSocketMessage(ws, message) {
     if (typeof message !== "string" || message.length > 4096) return;
     let data;
     try { data = JSON.parse(message); } catch { return; }
@@ -107,6 +121,7 @@ export class GameRoom {
       const item = ITEM_SPAWNS.find(candidate => candidate.id === data.itemId);
       if (!item || this.taken.has(item.id) || Math.hypot(player.x - item.x, player.z - item.z) > 5.5) return;
       this.taken.add(item.id);
+      await this.ctx.storage.put("takenItems", [...this.taken]);
       player.inventory.push(item.name);
       ws.serializeAttachment({ player });
       ws.send(JSON.stringify({ type: "inventory", inventory: player.inventory }));
