@@ -38,7 +38,7 @@ export default {
 };
 
 function safeName(value) {
-  return String(value || "Explorer").replace(/[<>\\u0000-\\u001f]/g, "").slice(0, 20) || "Explorer";
+  return String(value || "Explorer").replace(/[<>\u0000-\u001f]/g, "").slice(0, 20) || "Explorer";
 }
 function publicPlayer(p) {
   return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, inventory: p.inventory };
