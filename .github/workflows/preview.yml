@@ -10,7 +10,6 @@ on:
         type: string
         default: "UPWARD test"
 
-# Keep only one preview session active at a time.
 concurrency:
   group: upward-preview
   cancel-in-progress: true
@@ -22,10 +21,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
       - name: Set up Node
         uses: actions/setup-node@v6
         with:
           node-version: 22
+
       - name: Install dependencies and build
         env:
           VITE_DISCORD_CLIENT_ID: "1498688593861021878"
@@ -33,61 +34,125 @@ jobs:
           npm install
           npm run check
           npm run build
-      - name: Start game server
+
+      # Keep the web server and cloudflared in the SAME step. GitHub Actions
+      # cleans up background processes between steps, which can orphan a URL
+      # that was printed by an earlier step.
+      - name: Run server and verified Cloudflare tunnel
         env:
           NODE_ENV: production
           PORT: 3000
           DISCORD_CLIENT_ID: "1498688593861021878"
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: |
-          nohup node server/index.js > server.log 2>&1 &
-          echo $! > server.pid
+          set -Eeuo pipefail
+
+          ./cloudflared --version >/dev/null 2>&1 || {
+            curl -L --fail --silent --show-error https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
+            chmod +x cloudflared
+          }
+
+          node server/index.js > server.log 2>&1 &
+          SERVER_PID=$!
+
           for i in $(seq 1 40); do
-            if curl --fail --silent http://127.0.0.1:3000/health; then
-              echo "Game server is healthy."
-              exit 0
+            if curl --fail --silent http://127.0.0.1:3000/health >/dev/null; then
+              echo "Local game server is healthy."
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat server.log
+              echo "Game server exited during startup."
+              exit 1
             fi
             sleep 1
           done
-          cat server.log
-          echo "Game server did not become healthy within 40 seconds."
-          exit 1
-      - name: Install Cloudflare temporary tunnel
-        run: |
-          curl -L --fail --silent --show-error https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
-          chmod +x cloudflared
-      - name: Publish temporary test URL
-        run: |
-          nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3000 > tunnel.log 2>&1 &
-          for i in $(seq 1 60); do
+          curl --fail --silent http://127.0.0.1:3000/health >/dev/null || {
+            cat server.log
+            echo "Game server did not become healthy."
+            exit 1
+          }
+
+          ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3000 > tunnel.log 2>&1 &
+          TUNNEL_PID=$!
+          cleanup() {
+            kill "$TUNNEL_PID" "$SERVER_PID" 2>/dev/null || true
+            wait "$TUNNEL_PID" "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          URL=""
+          for i in $(seq 1 90); do
             URL=$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' tunnel.log | head -n 1 || true)
             if [ -n "$URL" ]; then
-              {
-                echo "### UPWARD test URL"
-                echo
-                echo "**Session:** ${{ github.event.inputs.session_label || 'UPWARD test' }}"
-                echo
-                echo "$URL"
-                echo
-                echo "Open this URL on a PC or phone. The session ends automatically after five hours."
-              } >> "$GITHUB_STEP_SUMMARY"
-              echo "UPWARD TEST URL: $URL"
-              printf '%s\n' "$URL" > upward-url.txt
+              echo "Cloudflare issued hostname: $URL"
               break
+            fi
+            if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+              cat tunnel.log
+              echo "Cloudflare tunnel exited before issuing a URL."
+              exit 1
             fi
             sleep 2
           done
-          if [ -z "${URL:-}" ]; then cat tunnel.log; echo "Cloudflare tunnel did not provide a URL."; exit 1; fi
-      - name: Keep the 5-hour test session alive
-        run: |
-          for i in $(seq 1 298); do
-            sleep 60
-            curl --fail --silent http://127.0.0.1:3000/health >/dev/null || {
-              cat server.log
-              echo "Game server stopped."
+          if [ -z "$URL" ]; then
+            cat tunnel.log
+            echo "Cloudflare did not issue a trycloudflare.com hostname."
+            exit 1
+          fi
+
+          # Do not publish a URL until public DNS and the external /health
+          # endpoint both work. This catches NXDOMAIN and dead tunnel cases.
+          READY=0
+          for i in $(seq 1 90); do
+            if getent hosts "${URL#https://}" >/dev/null 2>&1 && curl --fail --silent --show-error --max-time 12 "$URL/health" -o external-health.json; then
+              if grep -q '"ok":true' external-health.json; then
+                READY=1
+                break
+              fi
+            fi
+            if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+              cat tunnel.log
+              echo "Cloudflare tunnel stopped during public verification."
               exit 1
-            }
+            fi
+            sleep 2
           done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "The issued hostname did not pass public DNS and HTTPS health checks."
+            echo "Tunnel log:"
+            cat tunnel.log
+            echo "Local server log:"
+            cat server.log
+            exit 1
+          fi
+
+          printf '%s\n' "$URL" > upward-url.txt
+          {
+            echo "### UPWARD test URL (publicly verified)"
+            echo
+            echo "**Session:** ${{ github.event.inputs.session_label || 'UPWARD test' }}"
+            echo
+            echo "$URL"
+            echo
+            echo "Public HTTPS /health check passed. Session runs for up to 290 minutes."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "UPWARD TEST URL (PUBLIC HEALTH VERIFIED): $URL"
+          cat external-health.json
+
+          # Keep both processes alive in this same step and continuously
+          # verify the tunnel process has not exited.
+          for i in $(seq 1 290); do
+            sleep 60
+            kill -0 "$SERVER_PID" 2>/dev/null || { cat server.log; echo "Game server stopped."; exit 1; }
+            kill -0 "$TUNNEL_PID" 2>/dev/null || { cat tunnel.log; echo "Cloudflare tunnel stopped."; exit 1; }
+            curl --fail --silent http://127.0.0.1:3000/health >/dev/null || { cat server.log; echo "Local game server health check failed."; exit 1; }
+            if [ $((i % 5)) -eq 0 ]; then
+              curl --fail --silent --max-time 15 "$URL/health" -o /dev/null || echo "Warning: temporary public health probe failed at minute $((i))."
+            fi
+          done
+
       - name: Save server and tunnel logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -97,5 +162,6 @@ jobs:
             server.log
             tunnel.log
             upward-url.txt
+            external-health.json
           if-no-files-found: ignore
           retention-days: 2
