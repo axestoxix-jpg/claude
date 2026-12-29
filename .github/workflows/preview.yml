@@ -12,7 +12,7 @@ on:
 
 concurrency:
   group: upward-preview
-  cancel-in-progress: true
+  # Never terminate a healthy preview just because another dispatch was queued.\n  cancel-in-progress: false
 
 jobs:
   preview:
