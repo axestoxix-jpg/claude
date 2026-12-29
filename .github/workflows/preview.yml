@@ -65,7 +65,8 @@ jobs:
                 echo
                 echo "Open this URL on a PC or phone. The session ends automatically after five hours."
               } >> "$GITHUB_STEP_SUMMARY"
-              echo "Preview URL published."
+              echo "UPWARD TEST URL: $URL"
+              printf '%s\n' "$URL" > upward-url.txt
               break
             fi
             sleep 2
@@ -89,5 +90,6 @@ jobs:
           path: |
             server.log
             tunnel.log
+            upward-url.txt
           if-no-files-found: ignore
           retention-days: 2
