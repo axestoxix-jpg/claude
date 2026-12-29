@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "upward-game",
+  "workers_dev": true,
   "main": "worker/index.js",
   "compatibility_date": "2026-12-29",
   "assets": {
