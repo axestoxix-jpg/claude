@@ -61,7 +61,7 @@ jobs:
               {
                 echo "### UPWARD test URL"
                 echo
-                echo "**Session:** ${{ inputs.session_label || 'Automatic preview' }}"
+                echo "**Session:** ${{ github.event.inputs.session_label || 'Automatic preview' }}"
                 echo
                 echo "$URL"
                 echo
