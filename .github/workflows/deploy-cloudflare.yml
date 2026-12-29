@@ -49,6 +49,29 @@ jobs:
           npm run check
           npm run build
 
+      # Probe the exact Cloudflare asset-upload API that previously returned
+      # "No access to the specified resource". This catches wrong-account IDs
+      # and missing Workers Scripts Write / Workers Admin before deployment.
+      - name: Verify Cloudflare account and asset-upload permission
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          RESPONSE="$(curl --silent --show-error --fail-with-body \
+            -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/upward-game/assets-upload-session" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"manifest":{}}' || true)"
+          if ! printf '%s' "$RESPONSE" | jq -e '.success == true' >/dev/null; then
+            echo "::error::Cloudflare denied the exact Worker asset-upload permission check."
+            echo "The token must have Workers Scripts Write or Workers Admin for the account identified by CLOUDFLARE_ACCOUNT_ID."
+            echo "Confirm CLOUDFLARE_ACCOUNT_ID belongs to the same Cloudflare account where the token is scoped, then update the GitHub Actions secrets."
+            printf '%s\n' "$RESPONSE" | jq -c '.errors // .'
+            exit 1
+          fi
+          echo "Cloudflare account and Worker asset-upload permission confirmed."
+
       # Deploy the Worker first so the script exists before setting secrets.
       - name: Deploy Worker, Durable Object and game assets
         run: |
