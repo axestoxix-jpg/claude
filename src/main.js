@@ -11,6 +11,9 @@ const ui = {
   bagContents: $("bagContents"), bagTitle: $("bagTitle"), bagEyebrow: $("bagEyebrow"), bagNote: $("bagNote")
 };
 const isTouch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+const DISCORD_APP_ID = import.meta.env.VITE_DISCORD_CLIENT_ID || "1498688593861021878";
+// Discord public application key; not a bot token or client secret.
+const DISCORD_PUBLIC_KEY = "cc7e11bf55bf9ff1969d042050e57631b90683a6e8e1d522344cf17422c46e3a";
 const params = new URLSearchParams(location.search);
 const roomId = params.get("room") || "ridge-lobby";
 const playerName = params.get("name") || "Explorer";
@@ -173,7 +176,7 @@ async function init() {
   animate();
 }
 async function setupDiscord() {
-  const clientId=import.meta.env.VITE_DISCORD_CLIENT_ID;
+  const clientId=DISCORD_APP_ID;
   if(!clientId || !location.search.includes("frame_id=")) return;
   try {
     const sdk=new DiscordSDK(clientId);
