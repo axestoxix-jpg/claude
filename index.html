@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#101b22" />
+    <meta name="description" content="Upward — a cooperative physics climbing adventure for up to 20 friends." />
+    <title>UPWARD — Summit Together</title>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="ui">
+      <div class="topbar">
+        <div class="brand"><span class="brand-mark">▲</span><span>UPWARD</span><small>SUMMIT TOGETHER</small></div>
+        <div class="top-actions">
+          <div id="connection" class="connection"><i></i><span>CONNECTING</span></div>
+          <button id="settingsBtn" class="icon-button" aria-label="Settings">⚙</button>
+        </div>
+      </div>
+      <section id="welcome" class="welcome">
+        <div class="eyebrow">CO-OP PHYSICS ADVENTURE · UP TO 20 PLAYERS</div>
+        <h1>THE SUMMIT<br/><em>IS CALLING.</em></h1>
+        <p>Climb the ridge, share supplies, pull your friends up and try not to tumble all the way back down.</p>
+        <div class="welcome-actions">
+          <button id="startBtn" class="primary-button">ENTER THE RIDGE <span>↗</span></button>
+          <button id="howBtn" class="ghost-button">HOW TO PLAY</button>
+        </div>
+        <div id="howText" class="how-text hidden">WASD or joystick to move · Space / JUMP to leap · E / GRAB to collect or interact · F to inspect a nearby player's backpack.</div>
+        <div class="welcome-foot"><span>✦ CO-OPERATE TO CLIMB</span><span>PC + MOBILE</span></div>
+      </section>
+      <div id="hud" class="hud hidden">
+        <div class="mission-card">
+          <div class="mission-kicker">CURRENT EXPEDITION</div>
+          <strong>THE BROKEN RIDGE</strong>
+          <div class="mission-sub"><span class="dot"></span><span id="playerCount">1 / 20 EXPLORERS</span><span class="sep">·</span><span id="fps">-- FPS</span></div>
+        </div>
+        <div class="hud-right">
+          <button id="bagBtn" class="hud-button"><span>▣</span><b>BAG</b></button>
+          <button id="settingsHudBtn" class="hud-button"><span>⚙</span><b>SETTINGS</b></button>
+        </div>
+        <div id="notice" class="notice"></div>
+        <div id="interactionHint" class="interaction-hint hidden">E · INTERACT</div>
+        <div id="mobileControls" class="mobile-controls">
+          <div id="joystick" class="joystick"><div id="stick" class="stick"></div></div>
+          <div class="mobile-actions">
+            <button id="mobileGrab" class="action-button grab-action">GRAB</button>
+            <button id="mobileJump" class="action-button jump-action">JUMP</button>
+            <button id="mobileInspect" class="action-button inspect-action">BAG</button>
+          </div>
+        </div>
+        <div class="controls-tip">WASD MOVE <span>·</span> SPACE JUMP <span>·</span> E GRAB <span>·</span> F INSPECT</div>
+      </div>
+      <section id="settingsPanel" class="panel hidden">
+        <div class="panel-head"><div><div class="eyebrow">PERSONAL SETUP</div><h2>SETTINGS</h2></div><button class="close-button" id="closeSettings">×</button></div>
+        <label class="setting-row"><span>Camera sensitivity <b id="sensitivityValue">1.0×</b></span><input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+        <label class="setting-row"><span>Music volume <b id="musicValue">35%</b></span><input id="musicVolume" type="range" min="0" max="100" value="35"></label>
+        <label class="setting-row"><span>Background music</span><button id="musicToggle" class="toggle active">ON</button></label>
+        <label class="setting-row"><span>Graphics quality</span><select id="qualitySelect"><option value="auto">AUTO</option><option value="low">PERFORMANCE</option><option value="medium">BALANCED</option><option value="high">HIGH</option></select></label>
+        <p class="panel-note">High quality adds sharper shadows and richer surface detail. Performance mode reduces render scale and shadow cost for phones.</p>
+      </section>
+      <section id="inventoryPanel" class="panel hidden">
+        <div class="panel-head"><div><div class="eyebrow" id="bagEyebrow">YOUR SUPPLIES</div><h2 id="bagTitle">BACKPACK</h2></div><button class="close-button" id="closeBag">×</button></div>
+        <div id="bagContents" class="bag-contents"></div>
+        <p class="panel-note" id="bagNote">You can inspect a nearby explorer's bag with F. Their supplies are visible, but not transferable in this prototype.</p>
+      </section>
+      <div id="loading" class="loading"><div class="loading-mark">▲</div><span>PREPARING THE RIDGE</span><div class="loading-bar"><i></i></div></div>
+      <div id="errorToast" class="error-toast hidden"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
