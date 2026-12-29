@@ -22,12 +22,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install
       - run: npm run build
       - name: Upload Discord OAuth secret
-        if: ${{ secrets.DISCORD_CLIENT_SECRET != '' }}
-        run: printf '%s' "$DISCORD_CLIENT_SECRET" | npx wrangler secret put DISCORD_CLIENT_SECRET
+        run: |
+          if [ -n "$DISCORD_CLIENT_SECRET" ]; then
+            printf '%s' "$DISCORD_CLIENT_SECRET" | npx wrangler secret put DISCORD_CLIENT_SECRET
+          else
+            echo "DISCORD_CLIENT_SECRET is not set; Discord Activity login will not work until it is added."
+          fi
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
