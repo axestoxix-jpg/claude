@@ -22,6 +22,8 @@ jobs:
       - name: Check JavaScript
         run: npm run check
       - name: Build game
+        env:
+          VITE_DISCORD_CLIENT_ID: "1498688593861021878"
         run: npm run build
       - name: Verify production server
         run: |
