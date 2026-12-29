@@ -51,7 +51,9 @@ jobs:
 
       # Deploy the Worker first so the script exists before setting secrets.
       - name: Deploy Worker, Durable Object and game assets
-        run: npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
