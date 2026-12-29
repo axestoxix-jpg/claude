@@ -10,6 +10,11 @@ on:
         type: string
         default: "UPWARD test"
 
+# Keep only one preview session active at a time.
+concurrency:
+  group: upward-preview
+  cancel-in-progress: true
+
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -22,6 +27,8 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies and build
+        env:
+          VITE_DISCORD_CLIENT_ID: "1498688593861021878"
         run: |
           npm install
           npm run check
@@ -31,7 +38,6 @@ jobs:
           NODE_ENV: production
           PORT: 3000
           DISCORD_CLIENT_ID: "1498688593861021878"
-          VITE_DISCORD_CLIENT_ID: "1498688593861021878"
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: |
           nohup node server/index.js > server.log 2>&1 &
@@ -59,7 +65,7 @@ jobs:
               {
                 echo "### UPWARD test URL"
                 echo
-                echo "**Session:** ${{ github.event.inputs.session_label || 'Automatic preview' }}"
+                echo "**Session:** ${{ github.event.inputs.session_label || 'UPWARD test' }}"
                 echo
                 echo "$URL"
                 echo
