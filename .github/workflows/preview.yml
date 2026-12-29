@@ -26,6 +26,7 @@ jobs:
           NODE_ENV: production
           PORT: 3000
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
+          VITE_DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: |
           nohup node server/index.js > server.log 2>&1 &
