@@ -121,7 +121,7 @@ wss.on("connection", (ws, _req, url) => {
 
 if (process.env.NODE_ENV === "production") {
   app.use(express.static(path.resolve(__dirname, "../dist"), { maxAge: "1h" }));
-  app.get("*", (_req, res) => res.sendFile(path.resolve(__dirname, "../dist/index.html")));
+  app.get("/{*splat}", (_req, res) => res.sendFile(path.resolve(__dirname, "../dist/index.html")));
 }
 server.listen(PORT, "0.0.0.0", () => console.log("UPWARD server listening on port " + PORT));
 process.on("SIGTERM", () => server.close(() => process.exit(0)));
