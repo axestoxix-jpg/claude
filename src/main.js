@@ -27,7 +27,7 @@ const settings = {
 };
 
 let scene, camera, renderer, world, playerBody, playerMesh, playerCollider;
-let socket, myId = null, inventory = ["Water flask", "Trail mix"], remotePlayers = new Map();
+let socket, myId = null, roomFull = false, inventory = ["Water flask", "Trail mix"], remotePlayers = new Map();
 let pickupMeshes = new Map(), takenItems = new Set(), crates = [], running = false, yaw = 0, pitch = -0.18;
 let lastSend = 0, frameCount = 0, fpsClock = 0, lastFrame = performance.now(), noticeTimer = 0;
 let musicContext = null, musicGain = null, musicOsc = null;
@@ -217,17 +217,30 @@ async function setupDiscord() {
   }
 }
 function connectSocket() {
+  if (roomFull) return;
   const proto=location.protocol==="https:"?"wss:":"ws:";
   socket=new WebSocket(proto+"//"+location.host+"/ws?room="+encodeURIComponent(roomId));
   socket.addEventListener("open",()=>{setConnection(true);sendSocket({type:"join",name:playerName});});
-  socket.addEventListener("close",()=>{setConnection(false,"RECONNECTING");setTimeout(connectSocket,2500);});
+  socket.addEventListener("close",()=>{
+    if (roomFull) { setConnection(false,"ROOM FULL"); return; }
+    setConnection(false,"RECONNECTING");
+    setTimeout(connectSocket,2500);
+  });
   socket.addEventListener("error",()=>setConnection(false,"CONNECTION ISSUE"));
   socket.addEventListener("message",event=>{
     let msg;try{msg=JSON.parse(event.data);}catch{return;}
     if(msg.type==="welcome"){
       myId=msg.id;
       msg.players.forEach(addRemote);
-      msg.items.forEach(id=>{if(!pickupMeshes.has(id))return;});
+      // The server's list is authoritative: hide pickups collected before we joined.
+      const availableItems = new Set(Array.isArray(msg.items) ? msg.items : []);
+      for (const [id, pickup] of pickupMeshes) {
+        if (!availableItems.has(id)) {
+          scene.remove(pickup.group);
+          pickupMeshes.delete(id);
+          takenItems.add(id);
+        }
+      }
       updatePlayerCount();
     } else if(msg.type==="playerJoined") {addRemote(msg.player);showNotice(msg.player.name+" joined the expedition.");}
     else if(msg.type==="playerUpdated") {const r=remotePlayers.get(msg.player.id);if(r)r.name=msg.player.name;}
@@ -236,7 +249,11 @@ function connectSocket() {
     else if(msg.type==="itemTaken") {takenItems.add(msg.itemId);const p=pickupMeshes.get(msg.itemId);if(p){scene.remove(p.group);pickupMeshes.delete(msg.itemId);}}
     else if(msg.type==="inventory") {inventory=msg.inventory;renderBag();}
     else if(msg.type==="inspectResult") {showBag(msg.player.name,msg.player.inventory,true);}
-    else if(msg.type==="full") showNotice("This room is full (20/20).");
+    else if(msg.type==="full") {
+      roomFull = true;
+      setConnection(false,"ROOM FULL");
+      showNotice("This room is full (20/20). Try another room.");
+    }
   });
 }
 function sendSocket(payload){if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(payload));}
