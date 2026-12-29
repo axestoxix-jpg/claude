@@ -1,9 +1,16 @@
 name: Run UPWARD test server
+run-name: "UPWARD preview — ${{ github.actor }}"
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      session_label:
+        description: "Optional label for this test session"
+        required: false
+        type: string
+        default: "UPWARD test"
 
 jobs:
   preview:
@@ -11,9 +18,9 @@ jobs:
     timeout-minutes: 300
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Install dependencies and build
@@ -32,10 +39,15 @@ jobs:
           nohup node server/index.js > server.log 2>&1 &
           echo $! > server.pid
           for i in $(seq 1 40); do
-            if curl --fail http://127.0.0.1:3000/health; then break; fi
+            if curl --fail --silent http://127.0.0.1:3000/health; then
+              echo "Game server is healthy."
+              exit 0
+            fi
             sleep 1
           done
-          curl --fail http://127.0.0.1:3000/health
+          cat server.log
+          echo "Game server did not become healthy within 40 seconds."
+          exit 1
       - name: Install Cloudflare temporary tunnel
         run: |
           curl -L --fail --silent --show-error https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
@@ -46,14 +58,21 @@ jobs:
           for i in $(seq 1 60); do
             URL=$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' tunnel.log | head -n 1 || true)
             if [ -n "$URL" ]; then
-              echo "### UPWARD test URL" >> "$GITHUB_STEP_SUMMARY"
-              echo "$URL" >> "$GITHUB_STEP_SUMMARY"
-              echo "Open on a PC or phone: $URL"
+              {
+                echo "### UPWARD test URL"
+                echo
+                echo "**Session:** ${{ inputs.session_label || 'Automatic preview' }}"
+                echo
+                echo "$URL"
+                echo
+                echo "Open this URL on a PC or phone. The session ends automatically after five hours."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "Preview URL published."
               break
             fi
             sleep 2
           done
-          if [ -z "${URL:-}" ]; then cat tunnel.log; exit 1; fi
+          if [ -z "${URL:-}" ]; then cat tunnel.log; echo "Cloudflare tunnel did not provide a URL."; exit 1; fi
       - name: Keep the 5-hour test session alive
         run: |
           for i in $(seq 1 298); do
