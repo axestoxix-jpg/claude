@@ -25,6 +25,8 @@ jobs:
         env:
           VITE_DISCORD_CLIENT_ID: "1498688593861021878"
         run: npm run build
+      - name: Validate Cloudflare Worker configuration
+        run: npx --yes wrangler@4 deploy --dry-run
       - name: Verify production server
         run: |
           NODE_ENV=production node server/index.js > server.log 2>&1 &
