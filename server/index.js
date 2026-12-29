@@ -49,7 +49,7 @@ function send(ws, payload) { if (ws.readyState === 1) ws.send(JSON.stringify(pay
 function broadcast(room, payload, except = null) {
   for (const peer of room.players.values()) if (peer.ws !== except) send(peer.ws, payload);
 }
-function safeName(value) { return String(value || "Explorer").replace(/[<>\\u0000-\\u001f]/g, "").slice(0, 20) || "Explorer"; }
+function safeName(value) { return String(value || "Explorer").replace(/[<>\u0000-\u001f]/g, "").slice(0, 20) || "Explorer"; }
 function publicPlayer(p) { return { id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, yaw: p.yaw, inventory: p.inventory }; }
 
 server.on("upgrade", (req, socket, head) => {
