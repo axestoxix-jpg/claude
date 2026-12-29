@@ -15,8 +15,10 @@ const DISCORD_APP_ID = import.meta.env.VITE_DISCORD_CLIENT_ID || "14986885938610
 // Discord public application key; not a bot token or client secret.
 const DISCORD_PUBLIC_KEY = "cc7e11bf55bf9ff1969d042050e57631b90683a6e8e1d522344cf17422c46e3a";
 const params = new URLSearchParams(location.search);
-const roomId = params.get("room") || "ridge-lobby";
-const playerName = params.get("name") || "Explorer";
+let roomId = params.get("room") || "ridge-lobby";
+let playerName = params.get("name") || "Explorer";
+let discordSdk = null;
+let discordAuth = null;
 const settings = {
   sensitivity: Number(localStorage.getItem("upward-sensitivity") || 1),
   music: Number(localStorage.getItem("upward-music") ?? 35),
@@ -167,7 +169,12 @@ async function init() {
   playerBody=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,3,6).setLinearDamping(.85).setAngularDamping(5).lockRotations());
   playerCollider=world.createCollider(RAPIER.ColliderDesc.capsule(.48,.35).setFriction(.9).setRestitution(.02),playerBody);
   spawnItems.forEach(createPickup);
-  setupDiscord();
+  const discordContext = await setupDiscord();
+  if (discordContext) {
+    playerName = discordContext.username || playerName;
+    roomId = discordContext.instanceId || roomId;
+    showNotice("Connected to Discord Activity.");
+  }
   connectSocket();
   setupControls();
   applyQuality();
@@ -176,14 +183,38 @@ async function init() {
   animate();
 }
 async function setupDiscord() {
-  const clientId=DISCORD_APP_ID;
-  if(!clientId || !location.search.includes("frame_id=")) return;
+  // Discord Activities are embedded in Discord's iframe and provide frame_id.
+  if (!location.search.includes("frame_id=")) return null;
   try {
-    const sdk=new DiscordSDK(clientId);
-    await sdk.ready();
-    document.documentElement.dataset.discord="true";
-    if(sdk.user?.username) sendSocket({type:"join",name:sdk.user.username});
-  } catch(err) { console.info("Discord SDK not ready; standalone mode remains active.",err); }
+    discordSdk = new DiscordSDK(DISCORD_APP_ID);
+    await discordSdk.ready();
+    document.documentElement.dataset.discord = "true";
+    const { code } = await discordSdk.commands.authorize({
+      client_id: DISCORD_APP_ID,
+      response_type: "code",
+      state: crypto.randomUUID(),
+      prompt: "none",
+      scope: ["identify"]
+    });
+    const response = await fetch("/api/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code })
+    });
+    if (!response.ok) throw new Error("Discord token exchange failed (" + response.status + ").");
+    const { access_token } = await response.json();
+    discordAuth = await discordSdk.commands.authenticate({ access_token });
+    if (!discordAuth?.user) throw new Error("Discord authentication returned no user.");
+    return {
+      username: discordAuth.user.global_name || discordAuth.user.username,
+      instanceId: discordSdk.instanceId || params.get("instance_id") || roomId
+    };
+  } catch (err) {
+    console.error("Discord Activity setup failed:", err);
+    setConnection(false, "DISCORD AUTH FAILED");
+    showNotice("Discord connection failed. Check the Activity URL mapping and OAuth setup.");
+    return null;
+  }
 }
 function connectSocket() {
   const proto=location.protocol==="https:"?"wss:":"ws:";
