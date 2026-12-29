@@ -1,0 +1,73 @@
+name: Run UPWARD test server
+
+on:
+  workflow_dispatch:
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies and build
+        run: |
+          npm install
+          npm run check
+          npm run build
+      - name: Start game server
+        env:
+          NODE_ENV: production
+          PORT: 3000
+          DISCORD_CLIENT_ID: \${{ vars.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: \${{ secrets.DISCORD_CLIENT_SECRET }}
+        run: |
+          nohup node server/index.js > server.log 2>&1 &
+          echo $! > server.pid
+          for i in $(seq 1 40); do
+            if curl --fail http://127.0.0.1:3000/health; then break; fi
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:3000/health
+      - name: Install Cloudflare temporary tunnel
+        run: |
+          curl -L --fail --silent --show-error https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
+          chmod +x cloudflared
+      - name: Publish temporary test URL
+        run: |
+          nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3000 > tunnel.log 2>&1 &
+          for i in $(seq 1 60); do
+            URL=$(grep -Eo 'https://[a-zA-Z0-9-]+\\.trycloudflare\\.com' tunnel.log | head -n 1 || true)
+            if [ -n "$URL" ]; then
+              echo "### UPWARD test URL" >> "$GITHUB_STEP_SUMMARY"
+              echo "$URL" >> "$GITHUB_STEP_SUMMARY"
+              echo "Open on a PC or phone: $URL"
+              break
+            fi
+            sleep 2
+          done
+          if [ -z "\${URL:-}" ]; then cat tunnel.log; exit 1; fi
+      - name: Keep the 5-hour test session alive
+        run: |
+          for i in $(seq 1 298); do
+            sleep 60
+            curl --fail --silent http://127.0.0.1:3000/health >/dev/null || {
+              cat server.log
+              echo "Game server stopped."
+              exit 1
+            }
+          done
+      - name: Save server and tunnel logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upward-test-logs
+          path: |
+            server.log
+            tunnel.log
+          if-no-files-found: ignore
+          retention-days: 2
