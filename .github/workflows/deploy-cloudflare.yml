@@ -12,6 +12,10 @@ on:
       - "package-lock.json"
       - ".github/workflows/deploy-cloudflare.yml"
 
+concurrency:
+  group: upward-cloudflare-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
