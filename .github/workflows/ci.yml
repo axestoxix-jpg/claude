@@ -13,6 +13,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Validate Minecraft helper scripts and cache integrity
+        run: |
+          set -Eeuo pipefail
+          python3 -m compileall -q minecraft/scripts
+          TEMP_DATA="$(mktemp -d)"
+          trap 'rm -rf "$TEMP_DATA"' EXIT
+          printf 'persistent world test\n' > "$TEMP_DATA/world-test.dat"
+          python3 minecraft/scripts/cache_manifest.py create --root "$TEMP_DATA"
+          python3 minecraft/scripts/cache_manifest.py verify --root "$TEMP_DATA"
+          printf 'tampered\n' > "$TEMP_DATA/world-test.dat"
+          if python3 minecraft/scripts/cache_manifest.py verify --root "$TEMP_DATA"; then
+            echo "Cache integrity check accepted modified data." >&2
+            exit 1
+          fi
+          echo "Cache tamper test correctly rejected modified data."
       - name: Set up Node
         uses: actions/setup-node@v6
         with:
