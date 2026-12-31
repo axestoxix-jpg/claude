@@ -7,3 +7,7 @@ dist/
 cloudflared
 server.pid
 .DS_Store
+
+# Minecraft runtime data is preserved through the Actions cache, not Git.
+minecraft/data/*
+!minecraft/data/.gitkeep
