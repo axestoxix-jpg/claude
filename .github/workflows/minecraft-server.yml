@@ -4,11 +4,6 @@ run-name: "Minecraft Fabric 1.21.11 — ${{ github.actor }}"
 on:
   workflow_dispatch:
     inputs:
-      accept_minecraft_eula:
-        description: "I have read and agree to the Minecraft EULA"
-        type: boolean
-        required: true
-        default: false
       session_minutes:
         description: "Maximum server session length"
         type: choice
@@ -31,16 +26,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Confirm EULA and private tunnel secret
+      - name: Check private Playit secret
         env:
-          ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
         run: |
           set -Eeuo pipefail
-          if [ "$ACCEPT_EULA" != "true" ]; then
-            echo "You must confirm the Minecraft EULA before starting." >&2
-            exit 1
-          fi
           if [ -z "${PLAYIT_SECRET:-}" ]; then
             {
               echo "## Playit setup required"
