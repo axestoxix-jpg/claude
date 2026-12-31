@@ -70,6 +70,7 @@ jobs:
             minecraft-data-${{ runner.os }}-
 
       - name: Verify restored data
+        id: verify-cache
         run: python3 minecraft/scripts/cache_manifest.py verify --root minecraft/data
 
       - name: Install or verify Fabric launcher
@@ -78,6 +79,7 @@ jobs:
         run: python3 minecraft/scripts/install_fabric.py --root minecraft/data
 
       - name: Start Fabric and Playit
+        id: server-run
         env:
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
           PLAYIT_TUNNEL_ADDRESS: ${{ vars.PLAYIT_TUNNEL_ADDRESS }}
@@ -87,13 +89,13 @@ jobs:
 
       - name: Create and verify save manifest
         id: manifest
-        if: always()
+        if: always() && steps.verify-cache.outcome == 'success' && steps.server-run.outcome == 'success'
         run: |
           python3 minecraft/scripts/cache_manifest.py create --root minecraft/data
           python3 minecraft/scripts/cache_manifest.py verify --root minecraft/data
 
       - name: Save updated Minecraft data
-        if: always() && steps.manifest.outcome == 'success' && steps.cache-restore.outputs.cache-hit != 'true'
+        if: always() && steps.verify-cache.outcome == 'success' && steps.server-run.outcome == 'success' && steps.manifest.outcome == 'success' && steps.cache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: minecraft/data
