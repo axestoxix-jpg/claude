@@ -1,0 +1,112 @@
+name: Minecraft Fabric test server
+run-name: "Minecraft Fabric 1.21.11 — ${{ github.actor }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      accept_minecraft_eula:
+        description: "I have read and agree to the Minecraft EULA"
+        type: boolean
+        required: true
+        default: false
+      session_minutes:
+        description: "Maximum server session length"
+        type: choice
+        required: true
+        default: "285"
+        options: ["60", "120", "180", "240", "285"]
+
+concurrency:
+  group: minecraft-fabric-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Confirm EULA and private tunnel secret
+        env:
+          ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
+          PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
+        run: |
+          set -Eeuo pipefail
+          if [ "$ACCEPT_EULA" != "true" ]; then
+            echo "You must confirm the Minecraft EULA before starting." >&2
+            exit 1
+          fi
+          if [ -z "${PLAYIT_SECRET:-}" ]; then
+            {
+              echo "## Playit setup required"
+              echo
+              echo "Add a Playit agent secret as repository Actions secret PLAYIT_SECRET."
+              echo "Because this repository is public, one-time claim links are never printed in Actions logs."
+              echo "Private setup guide: https://playit.gg/account/setup/wizard/new-account/docker/docker-name"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Missing PLAYIT_SECRET. See the workflow summary." >&2
+            exit 1
+          fi
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Restore previous Minecraft data
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: minecraft/data
+          key: minecraft-data-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            minecraft-data-${{ runner.os }}-${{ github.ref_name }}-
+            minecraft-data-${{ runner.os }}-
+
+      - name: Verify restored data
+        run: python3 minecraft/scripts/cache_manifest.py verify --root minecraft/data
+
+      - name: Install or verify Fabric launcher
+        env:
+          MINECRAFT_VERSION: "1.21.11"
+        run: python3 minecraft/scripts/install_fabric.py --root minecraft/data
+
+      - name: Start Fabric and Playit
+        env:
+          PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
+          PLAYIT_TUNNEL_ADDRESS: ${{ vars.PLAYIT_TUNNEL_ADDRESS }}
+          SESSION_MINUTES: ${{ inputs.session_minutes }}
+          JAVA_XMX: "4G"
+        run: python3 minecraft/scripts/run_server.py
+
+      - name: Create and verify save manifest
+        id: manifest
+        if: always()
+        run: |
+          python3 minecraft/scripts/cache_manifest.py create --root minecraft/data
+          python3 minecraft/scripts/cache_manifest.py verify --root minecraft/data
+
+      - name: Save updated Minecraft data
+        if: always() && steps.manifest.outcome == 'success' && steps.cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: minecraft/data
+          key: minecraft-data-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload session logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-fabric-session-logs
+          path: |
+            minecraft/data/logs/session-server.log
+            minecraft/data/logs/playit-agent.log
+            minecraft/data/fabric-server.json
+          if-no-files-found: ignore
+          retention-days: 3
